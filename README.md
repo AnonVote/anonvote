@@ -1,438 +1,195 @@
 <div align="center">
 
-<h1>AnonVote</h1>
+# AnonVote
 
-<p><strong>Private decision infrastructure for organizations on Stellar.</strong></p>
+### Private decision infrastructure for organizations on Stellar
 
-<p>
-  Run secure, anonymous votes where participation is confidential,<br>
-  results are verifiable, and records are tamper-proof on the blockchain.
-</p>
+Anonymous ballots. Verifiable results. Tamper-proof records.
 
-<p>
-  <a href="https://github.com/Just-Bamford/AnonVote/blob/main/LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" />
-  </a>
-  <a href="https://nodejs.org">
-    <img src="https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen" alt="Node.js ≥ 20" />
-  </a>
-  <a href="https://stellar.org">
-    <img src="https://img.shields.io/badge/blockchain-Stellar-6f42c1" alt="Stellar" />
-  </a>
-  <img src="https://img.shields.io/badge/tests-28%20passing-success" alt="28 Tests Passing" />
-  <img src="https://img.shields.io/badge/WCAG-accessible-orange" alt="WCAG Accessible" />
-</p>
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![CI](https://github.com/AnonVote/anonvote/actions/workflows/ci.yml/badge.svg)](https://github.com/AnonVote/anonvote/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org)
+[![Stellar](https://img.shields.io/badge/built%20on-Stellar-6f42c1)](https://stellar.org)
+[![Soroban](https://img.shields.io/badge/smart%20contracts-Soroban-1f2937)](https://soroban.stellar.org)
+[![Accessibility](https://img.shields.io/badge/WCAG-accessible-orange)](#accessibility)
 
-<br/>
+**[🚀 Live demo](https://anonvote-app.vercel.app/)** · [Quick start](#quick-start) · [How it works](#how-it-works) · [Privacy model](#privacy-model) · [API](#api) · [Contributing](#contributing)
+
+<img src="./apps/frontend/public/anonvote_hero.png" alt="AnonVote hero" width="820" />
 
 </div>
 
 ---
 
-## Overview
+## The problem
 
-AnonVote solves a fundamental problem with digital voting: most tools expose voter identity, store results on a server only you control, and provide no independent way to verify outcomes.
+Organizations such as DAOs, cooperatives, student unions, and boards need votes that people can trust and participants can safely answer honestly. Most tools force a trade-off:
 
-AnonVote is different. Identity is cryptographically separated from the ballot at every layer. Every vote is anchored to the Stellar blockchain, so results can be verified by anyone — without trusting AnonVote's servers.
+- **Centralized polling tools** are private, but you have to trust whoever runs the server and the tally.
+- **Fully on-chain voting** is verifiable, but it ties every ballot to a wallet and publishes who voted how.
 
-| Property             | How it's enforced                                                             |
-| -------------------- | ----------------------------------------------------------------------------- |
-| One person, one vote | Cryptographic token system, not policy                                        |
-| Voter anonymity      | Structural unlinkability — no database join between identity and token tables |
-| Result integrity     | AES-256-GCM encrypted votes anchored to Stellar                               |
-| Auditability         | Public Stellar transaction links; anyone can verify                           |
+AnonVote aims for both: **confidential participation and publicly verifiable outcomes**, with Stellar as the anchor of trust.
 
----
+## Try it
 
-## Table of Contents
+The app is deployed at **[anonvote-app.vercel.app](https://anonvote-app.vercel.app/)**. Create a ballot, issue anonymous tokens, cast a vote, and verify the result without installing anything.
 
-- [Features](#features)
-- [Who It's For](#who-its-for)
-- [How It Works](#how-it-works)
-- [Tech Stack](#tech-stack)
-- [Getting Started](#getting-started)
-- [Project Structure](#project-structure)
-- [API Reference](#api-reference)
-- [Privacy Design](#privacy-design)
-- [Stellar Integration](#stellar-integration)
-- [Running Tests](#running-tests)
-- [Roadmap](#roadmap)
-- [License](#license)
+## What you get
 
----
+| Guarantee                  | How AnonVote delivers it                                                |
+| -------------------------- | ----------------------------------------------------------------------- |
+| **Anonymous ballots**      | Cryptographic separation between voter identity and ballot              |
+| **One person, one vote**   | Single-use, CSPRNG-generated voting tokens block double voting          |
+| **Confidential votes**     | Ballots are encrypted with AES-256-GCM before storage                   |
+| **Verifiable results**     | Outcomes are anchored on Stellar so anyone can check them independently |
+| **Tamper-evident records** | Published results and audit data live on-chain, not just in a database  |
+
+## How it works
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant A as Admin
+    participant API as AnonVote API
+    participant V as Voter
+    participant S as Stellar / Soroban
+
+    A->>API: Create ballot, upload eligible voters
+    V->>API: Request voting token
+    API-->>V: Anonymous single-use token
+    V->>API: Submit encrypted vote + token
+    API->>API: Validate token, store encrypted ballot
+    A->>API: Close ballot and publish results
+    API->>S: Anchor results on-chain
+    Note over V,S: Anyone can verify the outcome independently
+```
+
+1. **Admin** creates a ballot and uploads the eligible voter list.
+2. **Voters** receive anonymous tokens that are not linked to their identity.
+3. **Votes** are encrypted and submitted with a token.
+4. **Results** are published and anchored to Stellar.
+5. **Anyone** can verify the outcome against the on-chain record.
 
 ## Features
 
-- **Anonymous token issuance** — voters receive a one-time 32-byte CSPRNG token; no identity is stored alongside it
-- **Encrypted vote submission** — vote payloads are AES-256-GCM encrypted; tallying decrypts only the option selection
-- **Blockchain audit trail** — every vote and audit event is written to Stellar as a `manageData` operation
-- **Public verification** — anyone can confirm results independently via Stellar transaction IDs
-- **Weighted & delegated voting** — flexible vote-weight configuration and delegation support
-- **Ranked-choice / multi-round voting** — supports complex election formats
-- **Blind vote verification** — voters can self-verify their ballot was counted without exposing identity
-- **Configurable rate limiting** — admin-controlled presets to prevent abuse
-- **Real-time notifications** — ballot created, vote cast, results published
-- **Email notifications** — powered by Resend (ballot creation + results)
-- **Token reissue flow** — lost token recovery without enabling double-voting
-- **WCAG accessibility** — aria labels, roles, and live regions across all components
-- **Mobile responsive** — fully functional on iOS and Android browsers
+**Voting modes**
 
----
+- Standard single-choice ballots
+- Weighted and delegated voting
+- Ranked-choice voting
 
-## Who It's For
+**Privacy and integrity**
 
-| Sector          | Use Cases                                                 |
-| --------------- | --------------------------------------------------------- |
-| **Education**   | Student elections, faculty votes, course feedback         |
-| **Corporate**   | Policy votes, leadership surveys, board approvals         |
-| **Communities** | Governance decisions, membership votes, program approvals |
+- Anonymous token issuance
+- Encrypted vote submission
+- Blockchain audit trail and public verification
 
----
+**Platform**
 
-## How It Works
+- Rate limiting on sensitive endpoints
+- Email notifications
+- Mobile-responsive, WCAG-accessible UI
 
-```
-Eligible Voter List
-       │
-       ▼
- Identity Manager ──► Anonymous Token (one per voter)
-       │
-       ▼
-  Vote Submission ──► Encrypted Vote Record
-       │
-       ▼
- Stellar Blockchain ──► Immutable Audit Trail
-       │
-       ▼
-  Result Engine ──► Public Verified Results
-```
+## Quick start
 
-**Administrator flow**
-
-1. Register your organization at `/register` and log in
-2. Create a ballot — topic, options, deadline, and eligible voter list (CSV upload)
-3. After the voting period ends, results are automatically published and anchored to Stellar
-
-**Voter flow**
-
-1. Receive a voting link from your organization admin
-2. Enter your voter identifier (email, employee ID, etc.) to receive a one-time anonymous token
-3. Use the token to cast your encrypted vote
-4. After the deadline, verify the result at `/results/:ballotId`
-
-**Public verification**
-
-Anyone can visit `/results/:ballotId` and independently confirm the outcome via the Stellar transaction link — no trust required.
-
----
-
-## Tech Stack
-
-| Layer           | Technology                                            |
-| --------------- | ----------------------------------------------------- |
-| Frontend        | React 18, Vite, TailwindCSS, React Router v6          |
-| Backend         | Node.js 20, Express, TypeScript                       |
-| Database        | PostgreSQL 15 + Prisma ORM                            |
-| Smart Contracts | Soroban (Rust), WASM                                  |
-| Blockchain      | Stellar SDK (Testnet / Mainnet)                       |
-| Auth            | JWT via HTTP-only cookies, bcrypt                     |
-| Crypto          | AES-256-GCM vote encryption, SHA-256 identity hashing |
-| Email           | Resend                                                |
-| Testing         | Vitest, React Testing Library                         |
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20+
-- Docker (for PostgreSQL)
-- A Stellar account ([create a Testnet account](https://laboratory.stellar.org/#account-creator?network=test))
-
-### 1. Clone the repository
+**Prerequisites:** Node.js 20+, pnpm, Docker (for PostgreSQL), and a Stellar [Testnet account](https://laboratory.stellar.org/#account-creator?network=test).
 
 ```bash
-git clone https://github.com/AnonVote/core.git
-cd core
-```
-
-### 2. Configure environment variables
-
-```bash
-cp .env.example .env
-```
-
-Open `.env` and fill in your values:
-
-```env
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/anonvote
-JWT_SECRET=your-secret-here
-STELLAR_SECRET_KEY=your-stellar-secret-key
-SOROBAN_CONTRACT_ID=your-testnet-contract-id
-DATA_ENCRYPTION_KEY=your-32-byte-hex-key
-NODE_ENV=development
-```
-
-> **Tip:** Generate a secure app encryption key with `openssl rand -hex 32`
-
-### 3. Start the database
-
-```bash
-docker-compose up -d
-```
-
-### 4. Install dependencies and run migrations
-
-```bash
+# 1. Clone and install
+git clone https://github.com/AnonVote/anonvote.git
+cd anonvote
 pnpm install
-pnpm run build
-cd apps/backend && pnpm run db:migrate
-```
 
-### 5. Start development servers
+# 2. Configure environment
+cp .env.example .env        # then fill in your values
 
-```bash
-# Start all dev servers (backend, frontend, contracts service)
+# 3. Start the database and run migrations
+docker-compose up -d
+pnpm --filter backend run db:migrate
+
+# 4. Run everything in dev mode
 pnpm run dev
 ```
 
----
+The frontend is served at **http://localhost:5173**.
 
-## Project Structure
+## Architecture
 
 ```
-AnonVote/
+anonvote/
 ├── apps/
-│   ├── backend/
-│   │   ├── src/
-│   │   │   ├── routes/       # API route handlers
-│   │   │   ├── services/     # Business logic (identity, ballot, privacy, result engines)
-│   │   │   ├── middleware/   # Auth, rate limiting, error handling
-│   │   │   ├── utils/        # Crypto helpers, deadline scheduler
-│   │   │   └── tests/        # Unit, integration, and E2E tests
-│   │   └── prisma/           # Database schema and migrations
-│   └── frontend/
-│       └── src/
-│           ├── pages/        # All UI pages
-│           ├── components/   # Reusable UI components
-│           ├── hooks/        # useAuth, useBallot
-│           └── api/          # Axios API client
+│   ├── backend/        Express + TypeScript API, Prisma ORM
+│   └── frontend/       React 18 + Vite + Tailwind UI
 ├── packages/
-│   ├── crypto/               # @anonvote/crypto — cryptographic primitives
-│   │   ├── src/
-│   │   ├── tests/
-│   │   └── benchmarks/
-│   └── contracts/            # Soroban smart contracts + TypeScript service
-│       ├── anonvote/         # Rust Soroban contracts (WASM)
-│       └── service/          # TypeScript service layer for contract integration
-├── docs/                     # Whitepaper, specs, API documentation
-├── docker-compose.yml        # PostgreSQL local setup
-├── package.json              # Monorepo root (pnpm workspaces)
-├── turbo.json                # Turborepo task orchestration
-├── pnpm-workspace.yaml       # Workspace configuration
-└── .env.example              # Environment variable template
+│   ├── crypto/         Encryption, hashing, and token primitives
+│   └── contracts/      Soroban smart contracts (Rust/WASM)
+├── docs/               API reference and protocol notes
+└── docker-compose.yml  Local PostgreSQL
 ```
 
-### Monorepo Setup
+| Layer      | Technology                          |
+| ---------- | ----------------------------------- |
+| Frontend   | React 18, Vite, TailwindCSS         |
+| Backend    | Node.js, Express, TypeScript        |
+| Database   | PostgreSQL 15, Prisma               |
+| Blockchain | Stellar SDK, Soroban (Rust/WASM)    |
+| Crypto     | AES-256-GCM, SHA-256, CSPRNG tokens |
+| Testing    | Vitest, React Testing Library       |
 
-This is a **Turborepo monorepo** using **pnpm workspaces**. All packages and applications share a single dependency tree and can reference each other locally.
+## Privacy model
 
-**Key files:**
+| Property                 | Mechanism                                                 |
+| ------------------------ | --------------------------------------------------------- |
+| Unlinkable               | No database join exists between voter identity and ballot |
+| Encrypted                | Votes are stored as AES-256-GCM ciphertext                |
+| Pseudonymous identifiers | Voter identifiers are SHA-256 hashed                      |
+| Verifiable               | Published results are anchored on Stellar                 |
 
-- `package.json` — Defines workspace layout and shared scripts
-- `turbo.json` — Configures Turborepo task orchestration and caching
-- `pnpm-workspace.yaml` — pnpm workspace configuration
+### Trust assumptions and limitations
 
-**Running commands:**
+Being upfront about what AnonVote does and does not protect against is part of the design.
+
+- **Who holds the decryption key, and when is it used?** [fill in: key custody and tally process]
+- **Identifier hashing:** [fill in: salting / keyed hashing details for voter identifiers]
+- **What an admin or server operator can and cannot see:** [fill in]
+- **Out of scope:** [fill in, e.g. coercion resistance, network-level metadata]
+
+## API
+
+| Method | Endpoint                 | Description              |
+| ------ | ------------------------ | ------------------------ |
+| `POST` | `/api/organizations`     | Register an organization |
+| `POST` | `/api/ballots`           | Create a ballot          |
+| `POST` | `/api/tokens`            | Request a voter token    |
+| `POST` | `/api/votes`             | Submit a vote            |
+| `GET`  | `/api/results/:ballotId` | Get published results    |
+
+Full reference: [docs/API.md](./docs/API.md)
+
+## Testing
 
 ```bash
-pnpm install                    # Install all dependencies
-pnpm run build                  # Build all packages (Turbo orchestrated)
-pnpm run test                   # Test all packages
-pnpm run dev                    # Run all dev servers in parallel
-pnpm run build --filter=crypto  # Build only crypto package
+pnpm run test                      # everything
+pnpm run test --filter=crypto      # crypto package only
+pnpm run test --filter=backend     # backend only
 ```
 
----
+## Accessibility
 
-## API Reference
-
-### Organizations
-
-| Method  | Endpoint                      | Auth    | Description             |
-| ------- | ----------------------------- | ------- | ----------------------- |
-| `POST`  | `/api/organizations`          | —       | Register organization   |
-| `POST`  | `/api/organizations/login`    | —       | Admin login             |
-| `POST`  | `/api/organizations/logout`   | Session | Admin logout            |
-| `GET`   | `/api/organizations/me`       | Session | Get current org         |
-| `PATCH` | `/api/organizations/me`       | Session | Update org name / email |
-| `PATCH` | `/api/organizations/password` | Session | Change password         |
-
-### Ballots
-
-| Method   | Endpoint           | Auth    | Description         |
-| -------- | ------------------ | ------- | ------------------- |
-| `GET`    | `/api/ballots`     | Session | List org ballots    |
-| `POST`   | `/api/ballots`     | Session | Create ballot       |
-| `GET`    | `/api/ballots/:id` | —       | Get ballot (public) |
-| `PATCH`  | `/api/ballots/:id` | Session | Edit ballot         |
-| `DELETE` | `/api/ballots/:id` | Session | Delete ballot       |
-
-### Voting
-
-| Method | Endpoint              | Auth    | Description                           |
-| ------ | --------------------- | ------- | ------------------------------------- |
-| `POST` | `/api/eligibility`    | Session | Upload voter list                     |
-| `POST` | `/api/tokens`         | —       | Request voter token                   |
-| `POST` | `/api/tokens/reissue` | —       | Reissue lost token (if not yet voted) |
-| `POST` | `/api/votes`          | —       | Submit vote                           |
-
-### Results & Audit
-
-| Method | Endpoint                       | Auth    | Description                     |
-| ------ | ------------------------------ | ------- | ------------------------------- |
-| `GET`  | `/api/results/:ballotId`       | —       | Get published result            |
-| `POST` | `/api/results/:ballotId/tally` | Session | Manually close and tally ballot |
-| `GET`  | `/api/audit/:ballotId`         | —       | Get audit event counts          |
-
-### Admin
-
-| Method  | Endpoint                   | Auth    | Description                        |
-| ------- | -------------------------- | ------- | ---------------------------------- |
-| `GET`   | `/api/admin/rate-limit`    | Session | Get rate limit settings            |
-| `PATCH` | `/api/admin/rate-limit`    | Session | Update rate limit preset           |
-| `GET`   | `/api/admin/tokens-issued` | Session | Total tokens issued across ballots |
-
----
-
-## Privacy Design
-
-AnonVote's privacy model is structural, not policy-based. The key properties:
-
-- **Voter identifiers are SHA-256 hashed** before storage — originals are never recoverable from the database
-- **Voter tokens are 32-byte CSPRNG values** — only their hash is stored server-side
-- **No database join exists** between the eligibility table and the token table — unlinkability is enforced at the schema level
-- **Vote payloads are AES-256-GCM encrypted** — the tally process decrypts only the option selection, nothing else
-- **Audit logs record event counts only** — no identity, no token values, ever
-
-This means that even with full database access, it is computationally infeasible to link a vote back to an individual voter.
-
----
-
-## Stellar Integration
-
-All votes and audit events are written to Stellar as `manageData` operations on a dedicated AnonVote account. Each record's Stellar transaction ID is stored in the database and surfaced on the public verification page.
-
-This means anyone — not just AnonVote — can independently confirm that a result is legitimate by checking the Stellar ledger directly.
-
-**Testnet vs Mainnet**
-
-Stellar Testnet is used by default for development. To switch to Mainnet, update your `.env`:
-
-```env
-STELLAR_SECRET_KEY=your-mainnet-secret-key
-STELLAR_NETWORK=mainnet
-```
-
-**Soroban Contract ID**
-
-AnonVote also requires a `SOROBAN_CONTRACT_ID` environment variable to interact with the deployed Soroban smart contract.
-
-For local development, use the published Testnet contract ID.
-
-When deploying to Mainnet, replace it with the deployed Mainnet contract ID.
-
----
-
-## Running Tests
-
-Tests require a running PostgreSQL instance.
-
-```bash
-# Run all tests (Turbo orchestrated)
-pnpm run test
-
-# Test specific package
-pnpm run test --filter=crypto
-pnpm run test --filter=backend
-```
-
-Coverage includes: crypto utilities, organization registration and login, token issuance, vote submission, audit counts, FIPS compliance validation, and full end-to-end voting flows.
-
----
+The UI is built to WCAG guidelines and works on mobile. Accessibility issues are treated as bugs; please report them.
 
 ## Roadmap
 
-- [x] Organization registration and admin auth
-- [x] Ballot creation with eligibility list upload
-- [x] Anonymous token issuance
-- [x] Encrypted vote submission
-- [x] Stellar blockchain recording
-- [x] Automatic tally and result publication
-- [x] Public verification page
-- [x] Weighted voting
-- [x] Delegated voting
-- [x] Multi-round / ranked-choice voting
-- [x] Blind vote verification (self-verification without identity exposure)
-- [x] Soroban smart contracts (stub — correct stellar-sdk v12 APIs, ready to wire)
-- [x] Frontend test suite (Vitest + React Testing Library, 28 tests)
-- [x] WCAG accessibility (aria labels, roles, live regions)
-- [x] Performance optimization (lazy loading, code splitting)
-- [x] Stellar consensus timestamps in audit log
-- [x] Token reissue flow
-- [x] Edit ballot (topic, deadline, eligibility list, vote-aware field locking)
-- [x] Manual close & tally
-- [x] Configurable rate limiting
-- [x] Real-time notifications
-- [x] Avatar upload with navbar sync
-- [x] Mobile responsiveness
-- [x] Email notifications via Resend
-- [x] Landing page (hero, how it works, FAQ, CTA)
-
----
-
-## Milestones
-
-AnonVote development is organized into three milestones. Each issue is tagged with which milestone it belongs to.
-
-### Milestone 1 — Foundation
-
-Everything works end-to-end on testnet. A real admin can create a ballot, upload voters, issue tokens, collect votes, tally, and verify the result on Stellar. No manual database steps.
-
-**Status:** In progress
-**Focus:** Core voting flow, Soroban integration, vote encryption, public verification
-
-### Milestone 2 — Hardening
-
-The system is production-safe. Per-ballot encryption keys, rate limiting, error handling, retry queues, no raw identifiers anywhere, Soroban fully wired not stubbed.
-
-**Status:** Planned
-**Focus:** Security hardening, production readiness, reliability, scalability
-
-### Milestone 3 — Ecosystem
-
-@anonvote/crypto published on npm, docs repo complete, contracts deployed on mainnet, third party developers can build on top of AnonVote using the JS SDK.
-
-**Status:** Planned
-**Focus:** SDK release, third-party integrations, documentation
-
----
+- [ ] [fill in: next 3 to 5 milestones]
 
 ## Contributing
 
-Pull requests are welcome. For significant changes, please open an issue first to discuss what you'd like to change.
+Contributions are welcome, from first PRs to hard protocol and cryptography work.
 
-Issues are labeled with their corresponding milestone so you can see what stage of development they belong to.
-
----
+- Read [CONTRIBUTING.md](./CONTRIBUTING.md) for setup, code style, and PR expectations.
+- Issues are written with a clear **Problem**, **Scope**, **Relevant files**, and **Acceptance criteria** so you can start without guessing.
+- Open an issue before large changes so we can agree on the approach.
 
 ## License
 
-[MIT](LICENSE)
-
-# CI Test Branch
-This branch tests the new lean CI workflow.
-
-#   F i n a l   C I   t e s t  
- 
+[MIT](./LICENSE)
